@@ -1,0 +1,31 @@
+<script>
+// Fixed set of local operations. Document text never becomes an instruction.
+(()=>{
+ const by=id=>document.getElementById(id), toggle=document.createElement('button'), box=document.createElement('aside');
+ toggle.id='desk';toggle.textContent='Guide · Guía';by('stop').after(toggle);
+ box.hidden=true;box.style.cssText='position:fixed;right:12px;bottom:12px;width:min(338px,94vw);padding:16px;background:#123047;color:white;z-index:500;border-radius:16px;box-shadow:0 8px 38px #0125;font:15px/1.45 system-ui';
+ box.innerHTML=`<b>RayLens · Guide / Guía</b><button id="hideGuide" style="float:right" aria-label="Close / Cerrar">×</button><p>One label per step · Una etiqueta por paso</p><input aria-label="Labels / Etiquetas" id="recipe" maxlength="200" style="width:100%;padding:8px;color:#122f40;background:white" value="Cost; Selling price; Margen"><p><button id="previewSteps">Review / Revisar</button> <button id="oneStep" disabled>Find / Buscar</button></p><div style="overflow-wrap:anywhere" role="status" id="proof"></div><p><button id="floatGuide">Float / Flotar</button> <button id="haltGuide">Stop / Alto</button></p>`;
+ document.body.append(box);const get=id=>box.querySelector('#'+id),recipe=get('recipe'),step=get('oneStep'),log=get('proof');
+ let expires=0,queue=[],epoch=0,timeout,pip=null,run=0;
+ function halt(){epoch++;clearTimeout(timeout);queue=[];step.disabled=true;log.textContent='';}
+ function stop(){halt();by('stop').click()}
+ function close(){stop();box.hidden=true;if(pip)pip.close()}
+ toggle.onclick=()=>{if(box.hidden)box.hidden=false;else close()};get('hideGuide').onclick=close;get('haltGuide').onclick=stop;
+ recipe.oninput=halt;
+ for(const event of ['click','input','change','drop','paste'])document.addEventListener(event,e=>{if(!run&&!box.contains(e.target)&&e.target!==toggle)halt()},true);
+ window.addEventListener('pagehide',close);
+ get('previewSteps').onclick=()=>{halt();const labels=recipe.value.split(';').map(s=>s.trim());if(labels.length>8||labels.some(s=>!s||s.length>60)) {log.textContent='1–8 labels · 1–8 etiquetas';return}
+ expires=performance.now()+30000;queue=labels;log.textContent=labels.join(' → ');step.disabled=false;timeout=setTimeout(halt,30000)};
+ step.onclick=()=>{
+ if(performance.now()>=expires){halt();return}
+ if(!queue.length||step.disabled||by('go').disabled)return;
+ const id=epoch, label=queue.shift(),q=by('q');step.disabled=true;run++;
+ try{q.value=label;q.dispatchEvent(new Event('input',{bubbles:true}));by('go').click()}finally{run--}
+ const check=()=>{if(id!==epoch)return;if(q.value!==label){halt();return}if(by('go').disabled){setTimeout(check,100);return}
+ const total=recipe.value.split(';').length,n=document.querySelectorAll('#view .hit').length;
+ log.textContent=`${total-queue.length}/${total} · ${label} · ${n} match(es) / coincidencia(s)`;
+ step.disabled=!queue.length;if(!queue.length)clearTimeout(timeout)};setTimeout(check,100)};
+ const float=get('floatGuide');float.disabled=!window.documentPictureInPicture;
+ float.onclick=async()=>{if(pip)return;halt();const start=epoch;try{const win=await documentPictureInPicture.requestWindow({width:370,height:340});if(epoch!==start||box.hidden){win.close();return}pip=win;pip.document.title='RayLens';pip.document.body.append(box);pip.addEventListener('pagehide',()=>{pip=null;document.body.append(box);stop()},{once:true})}catch{pip=null;log.textContent='Not available / No disponible'}};
+})();
+</script>

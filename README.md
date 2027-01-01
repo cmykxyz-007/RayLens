@@ -9,6 +9,12 @@ Find a printed label in a screenshot or PDF without uploading the document. RayL
 
 ![Browser practice quote with Cost highlighted](docs/web.png)
 
+## Beta 4
+
+The [offline browser prerelease](https://github.com/cmykxyz-007/RayLens/releases/tag/v0.1.0-beta.4) includes bilingual controls, optional all-page PDF search, result navigation, rotate, zoom, OCR copy and a comparison view. Extract all and open START.html. [Guide](integrations/desk) can review labels one at a time in a floating panel where supported. It controls only the viewer. Copy sends text to the system clipboard.
+
+Separate source experiments: the Mac companion annotates repeated snapshots of one user-selected window in its own preview. Test only with fictional content. Stop ends updates. Try `next page: Find Margen` in a practice PDF; review the page change before approving. Live window capture needs manual validation. The [optional image assistant](integrations/assistant) is a separate CLI requiring a trusted local vision model; real inference is unverified. It is not included in the offline viewer.
+
 ## Try it
 
 This is a source distribution. Build one viewer below. Open **Practice**, leave **Margen** in the search box, then choose **Review** on Mac or **Highlight** in the browser. Check the orange outline against the original. Try `Selling price` in the browser or `Find Cost` on Mac. Search uses the printed words on the current page, not translation.

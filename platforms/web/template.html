@@ -20,140 +20,111 @@
         Arial,
         sans-serif;
     }
-    main {
-      max-width: 1100px;
-      margin: auto;
-      padding: 20px;
-    }
-    header,
-    nav,
-    section {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      flex-wrap: wrap;
-    }
-    header {
-      justify-content: space-between;
-      margin-bottom: 22px;
-    }
-    b {
-      font-size: 27px;
-      letter-spacing: -1px;
-    }
-    small {
-      font-weight: 600;
-      color: #146954;
-    }
-    button,
-    input {
-      font: inherit;
-      border: 1px solid #94a9b7;
-      background: white;
-      border-radius: 9px;
-      color: inherit;
-      padding: 11px 16px;
-      min-height: 48px;
-    }
-    button {
-      cursor: pointer;
-      font-weight: 600;
-    }
-    button:hover {
-      background: #def1ee;
-    }
-    button:disabled {
-      opacity: 0.5;
-      cursor: default;
-    }
-    #go,
-    #open {
-      background: #075e59;
-      color: white;
-      border-color: #075e59;
-    }
-    input {
-      width: 200px;
-      flex: 1;
-    }
-    section {
-      margin-top: 15px;
-    }
-    #status {
-      margin: 14px 0;
-      font-weight: 600;
-      min-height: 24px;
-    }
-    #view {
-      position: relative;
-      margin: auto;
-      box-shadow: 0 6px 20px #132d481a;
-    }
-    canvas {
-      width: 100%;
-      display: block;
-    }
-    .hit {
-      position: absolute;
-      background: #ffde3860;
-      outline: 3px solid #b45700;
-      box-shadow: 0 0 0 5px #fff9;
-      border-radius: 3px;
-    }
-    footer {
-      line-height: 1.6;
-      font-size: 16px;
-      margin-top: 18px;
-    }
-    #page {
-      margin-left: auto;
-    }
-    button:focus-visible,
-    input:focus {
-      outline: 3px solid #2871b5;
-    }
+    main {max-width:1440px;margin:auto;padding:16px}
+    header,nav,section,.row {display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+    header {margin-bottom:16px}
+    b {font-size:26px}
+    small {color:#146954;font-weight:bold;margin-right:auto}
+    #panes {display:grid;grid-template-columns:minmax(0,1fr);gap:16px;max-width:1100px;margin:auto}
+    #panes.split {max-width:none;grid-template-columns:repeat(2,minmax(0,1fr))}
+    article {background:white;padding:14px;border-radius:14px;border:1px solid #cad9df;min-width:0}
+    article.over {outline:4px dashed #075e59}
+    section,.row {margin-top:10px}
+    button,input,select,textarea {font:inherit;color:inherit;border:1px solid #94a9b7;border-radius:8px;background:white;padding:8px 10px;min-height:42px;min-width:42px}
+    button,select,label {cursor:pointer}
+    button {font-weight:600}
+    button:hover:not(:disabled) {background:#def1ee;color:#16314a}
+    button:disabled {opacity:.5;cursor:default}
+    .primary,button[aria-expanded=true] {background:#075e59;color:white;border-color:#075e59}
+    input[type=text] {flex:1;width:180px;min-width:110px}
+    input[type=checkbox] {min-width:18px;min-height:18px;vertical-align:middle;accent-color:#075e59}
+    label {padding:8px 0}
+    .tools {font-size:16px}
+    .status {margin:12px 0;font-weight:600;min-height:22px}
+    progress,textarea {width:100%;accent-color:#075e59}
+    .scroll {background:#e4ebef;overflow:auto;max-height:66vh;cursor:grab;overscroll-behavior:contain;user-select:none}
+    .scroll:active {cursor:grabbing}
+    .view {position:relative;margin:auto}
+    canvas {width:100%;display:block}
+    .hit {position:absolute;background:#ffde3850;outline:2px solid #b45700;border-radius:3px}
+    .hit.current {outline:4px solid #a53a00;background:#ffce3860;box-shadow:0 0 0 6px #fffc}
+    .name {overflow-wrap:anywhere;margin-right:auto;font-size:16px;color:#146954}
+    output,.status {font-variant-numeric:tabular-nums}
+    footer {line-height:1.5;font-size:16px;margin:16px auto;max-width:1100px}
+    :focus-visible {outline:3px solid #2871b5;outline-offset:1px}
+    @media(max-width:850px){#panes.split {grid-template-columns:minmax(0,1fr)}main {padding:6px}article {padding:8px}body {font-size:16px}button,select {min-width:44px;min-height:44px}}
   </style>
   <main>
-    <header>
-      <b>◎ RayLens</b
-      ><small>● &nbsp; Local only &nbsp; / &nbsp; No upload</small>
+    <header><b>◎ RayLens</b><small data-t="privacy"></small>
+      <button id="compare" aria-expanded="false" aria-controls="second" data-t="compare"></button>
+      <select id="lang" aria-label="Language / Idioma"><option value="en">English</option><option value="es">Español</option></select>
     </header>
-    <nav>
-      <input
-        id="file"
-        hidden
-        type="file"
-        accept=".png,.jpg,.jpeg,.pdf"
-      /><button id="open">Open image or PDF</button
-      ><button id="practice">Practice</button><button id="clear">Clear</button
-      ><span id="page"></span
-      ><button id="prev" aria-label="Previous page">←</button
-      ><button id="next" aria-label="Next page">→</button>
-    </nav>
-    <section>
-      <label for="q">Find on page</label
-      ><input
-        id="q"
-        value="Margen"
-        maxlength="90"
-        spellcheck="false"
-        autocomplete="off"
-      /><button id="go">Highlight</button><button id="stop">Stop</button>
-    </section>
-    <div role="status" id="status">Loading practice…</div>
-    <div id="view"><canvas id="c"></canvas></div>
-    <footer>
-      Use the words printed on the page. Try “Margen” or “Selling price”. To
-      paste a snip, press Windows + Shift + S, select a safe area, then return
-      here and press Ctrl + V. Never capture passwords or payment details. Check
-      highlights against the original.
-    </footer>
+    <div id="panes">
+      <article id="first">
+        <nav>
+          <input id="file" hidden type="file" accept=".png,.jpg,.jpeg,.pdf">
+          <button id="open" class="primary" data-t="open"></button>
+          <button id="practice" data-t="practice"></button><button id="clear" data-t="clear"></button>
+          <span class="name" id="name"></span>
+          <output id="page"></output><button id="prev" data-label="prev">←</button><button id="next" data-label="next">→</button>
+        </nav>
+        <section>
+          <input id="q" type="text" data-label="find" maxlength="90" spellcheck="false" autocomplete="off">
+          <label><input type="checkbox" id="all"> <span data-t="all"></span></label>
+          <button id="go" class="primary" data-t="go"></button><button id="stop" data-t="stop"></button>
+        </section>
+        <div class="row tools">
+          <button id="back" data-label="back">↑</button><output id="count">–</output><button id="forward" data-label="forward">↓</button>
+          <button id="minus" data-label="minus">−</button><button id="fit" data-label="fit">100%</button><button id="plus" data-label="plus">+</button>
+          <button id="rotate" data-label="rotate">↻ 0°</button>
+          <label><input type="checkbox" id="small"> <span data-t="small"></span></label>
+          <button id="copy" data-t="copy"></button>
+        </div>
+        <div role="status" class="status" id="status"></div>
+        <progress id="progress" data-label="progress" hidden></progress>
+        <textarea id="text" data-label="text" rows="4" readonly hidden></textarea>
+        <div class="scroll" id="scroll" tabindex="0" data-label="pan"><div class="view" id="view"><canvas id="c"></canvas></div></div>
+      </article>
+    </div>
+    <footer data-t="help"></footer>
   </main>
   <script>
-    const $ = (id) => document.getElementById(id),
-      c = $("c"),
-      ctx = c.getContext("2d"),
-      say = (s) => ($("status").textContent = s);
+    const data = ASSETS;
+    const strings = {
+      privacy:['● Local only · No upload','● Solo local · Sin subir archivos'],
+      compare:['Compare','Comparar'], close:['Close comparison','Cerrar comparación'],
+      open:['Open image or PDF','Abrir imagen o PDF'], practice:['Practice','Práctica'],clear:['Clear','Borrar'],
+      prev:['Previous page','Página anterior'],next:['Next page','Página siguiente'],find:['Find words','Buscar palabras'],
+      all:['All pages','Todas las páginas'],go:['Highlight','Resaltar'],stop:['Stop','Detener'],
+      back:['Previous result','Resultado anterior'],forward:['Next result','Resultado siguiente'],
+      minus:['Zoom out','Alejar'],plus:['Zoom in','Acercar'],fit:['Fit width','Ajustar al ancho'],rotate:['Rotate clockwise 90°','Girar 90° a la derecha'],
+      small:['Small text','Texto pequeño'],copy:['Copy page OCR','Copiar OCR de la página'],text:['Recognized page text','Texto reconocido de la página'],
+      progress:['Reading progress','Progreso de lectura'],pan:['Drag to pan','Arrastra para desplazarte'],
+      help:['Drop a PNG, JPEG or PDF into a pane or paste a safe snip (Ctrl/⌘ + V). Never capture passwords or payment details. Try “Margen” or “Selling price”. Use ↑ ↓ for results, drag to pan and select the percentage to fit. OCR may be wrong; verify against the original.',
+        'Arrastra un PNG, JPEG o PDF a un panel o pega un recorte seguro (Ctrl/⌘ + V). Nunca captures contraseñas ni datos de pago. Prueba «Margen» o «Selling price». Usa ↑ ↓ para los resultados, arrastra para desplazarte y pulsa el porcentaje para ajustar. El OCR puede fallar; verifica con el original.'],
+      demo:['Practice • Select Highlight to find Margen.','Práctica • Pulsa Resaltar para buscar Margen.'],
+      empty:['Open or drop a file here.','Abre o arrastra un archivo aquí.'],invalid:['Choose a PNG, JPEG or PDF up to 25 MB.','Elige un PNG, JPEG o PDF de hasta 25 MB.'],
+      loading:['Opening locally…','Abriendo localmente…'],image:['Image ready. Enter words to find.','Imagen lista. Escribe las palabras que buscas.'],
+      ready:['Page ready. Enter words to find.','Página lista. Escribe las palabras que buscas.'],fail:['Cannot open this file. Try a PNG snip.','No se pudo abrir el archivo. Prueba con un recorte PNG.'],
+      edit:['Select Highlight or press Enter.','Pulsa Resaltar o Intro.'],stopped:['Stopped. Highlights cleared.','Lectura detenida. Resaltados eliminados.'],
+      reading:['Reading locally…','Leyendo localmente…'],error:['Reading failed. Try a clearer snip.','No se pudo leer. Prueba un recorte más claro.'],
+      none:['No match detected. Check spelling or try Small text.','Sin coincidencias. Revisa la ortografía o prueba Texto pequeño.'],
+      found:['Result','Resultado'],copied:['Page text copied. Verify before using.','Texto copiado. Verifica antes de usarlo.'],manual:['Text selected. Press Ctrl/⌘ + C.','Texto seleccionado. Pulsa Ctrl/⌘ + C.'],blank:['No readable text.','No se detectó texto legible.'],
+      title:['Local document guide','Guía local de documentos'],a:['Main document','Documento principal'],b:['Comparison document','Documento de comparación']
+    };
+    const el = id => document.getElementById(id);
+    const t = key => strings[key][el('lang').value === 'es' ? 1 : 0];
+    const second = el('first').cloneNode(true);
+    second.id = 'second'; second.hidden = true;
+    second.querySelectorAll('[id]').forEach(node => node.id = 'b-' + node.id);
+    el('panes').append(second);
+    let apiPromise, library, workerURL;
+    async function pdfAPI() {
+      const api = await import(await script('pdf'));
+      api.GlobalWorkerOptions.workerSrc = await script('pw');
+      await import(api.GlobalWorkerOptions.workerSrc);
+      return api;
+    }
     async function bytes(k) {
       let b = Uint8Array.from(atob(data[k]), (v) => v.charCodeAt(0));
       return new Uint8Array(
@@ -167,50 +138,83 @@
         new Blob([await bytes(k)], { type: "text/javascript" }),
       );
     }
-    async function init() {
-      await new Promise(async (resolve, reject) => {
-        let s = document.createElement("script");
-        s.src = await script("lib");
-        s.onload = resolve;
-        s.onerror = reject;
-        document.head.append(s);
+    async function setup() {
+      const src = await script('lib');
+      await new Promise((resolve,reject) => {
+        const tag = document.createElement('script');
+        tag.src = src; tag.onload = resolve; tag.onerror = reject;
+        document.head.append(tag);
       });
-      return Tesseract.createWorker(
-        await Promise.all(
-          ["eng", "spa"].map(async (code) => ({
-            code,
-            data: await bytes(code),
-          })),
-        ),
-        1,
-        {
-          workerPath: URL.createObjectURL(
-            new Blob(
-              [
-                await bytes("core"),
-                "\n;self.TesseractCore=TesseractCore;\n",
-                await bytes("wk"),
-              ],
-              { type: "text/javascript" },
-            ),
-          ),
-          workerBlobURL: false,
-          cacheMethod: "none",
-          errorHandler: () => say("Reading failed. Try a clear PNG."),
-        },
-      );
+      workerURL = URL.createObjectURL(new Blob([await bytes('core'),
+        "\n;self.TesseractCore=TesseractCore;\n", await bytes('wk')], {type:'text/javascript'}));
     }
-    let worker,
-      revision = 0,
-      lines;
-    function cancel() {
-      revision++;
-      document.querySelectorAll(".hit").forEach((h) => h.remove());
-      $("go").disabled = false;
+    async function init(logger) {
+      await (library ??= setup());
+      const langs = await Promise.all(['eng','spa'].map(async code => ({code,data:await bytes(code)})));
+      return Tesseract.createWorker(langs,1,{workerPath:workerURL,workerBlobURL:false,
+        cacheMethod:'none',logger,errorHandler:()=>{}});
     }
-    function practice() {
-      cancel();
-      lines = null;
+    const norm = (s) =>
+      s
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .toLowerCase()
+        .replace(/\s+/g, " ")
+        .trim();
+    function pane(root,prefix) {
+      const $ = id => el(prefix+id), c = $('c'), ctx = c.getContext('2d'), scroll = $('scroll');
+      let doc, source, page=0, revision=0, worker, rendering, busy=false, recognizing=false;
+      let message='empty', detail='', hits=[], index=-1, cached, zoom=100, angle=0;
+      function say(key, suffix='') {
+        message=key; detail=suffix;
+        $('status').textContent=t(key)+suffix;
+      }
+      function refresh() {
+        root.setAttribute('aria-label',t(prefix?'b':'a'));
+        $('q').placeholder=t('find');
+        say(message,detail);
+      }
+      function controls() {
+        $('page').textContent=doc && page ? `${page} / ${doc.numPages}` : '';
+        $('prev').disabled=!doc || page<=1 || busy;
+        $('next').disabled=!doc || !page || page>=doc.numPages || busy;
+        $('all').disabled=!doc || busy;
+        $('go').disabled=busy || !c.width || !norm($('q').value);
+        $('small').disabled=$('rotate').disabled=$('copy').disabled=busy || !c.width;
+        $('back').disabled=$('forward').disabled=busy || hits.length<2;
+        $('count').textContent=hits.length ? `${index+1} / ${hits.length}` : '–';
+        $('rotate').textContent=`↻ ${angle}°`;
+        $('progress').hidden=!busy;
+        $('q').disabled=!c.width;
+      }
+      function unmark() { $('view').querySelectorAll('.hit').forEach(h=>h.remove()); }
+      function disposeOCR() {
+        worker?.then(engine=>engine.terminate()).catch(()=>{});
+        worker=null; recognizing=false;
+      }
+      function cancel() {
+        revision++;
+        if(busy && c.width) { angle=shownAngle; $('small').checked=shownFine; }
+        rendering?.cancel(); rendering=null;
+        if(recognizing) disposeOCR();
+        busy=false; hits=[]; index=-1; unmark();
+        $('text').hidden=true; $('text').value='';
+        controls();
+      }
+      function start(key) {
+        busy=true; $('progress').removeAttribute('value'); controls(); say(key);
+        return ++revision;
+      }
+      function check(id) { if(id!==revision) throw Error('cancelled'); }
+      function finish(id) { if(id===revision){busy=false; controls();} }
+      function clearPage() {
+        cancel(); disposeOCR(); doc?.destroy(); doc=null; source?.close?.(); source=null; cached=null;
+        page=angle=shownAngle=0; shownFine=false; c.width=c.height=0; $('name').textContent='';
+        $('q').value=$('file').value=''; $('all').checked=$('small').checked=false;
+        setZoom(100); controls(); say('empty');
+      }
+      function practice() {
+        clearPage();
       c.width = 1600;
       c.height = 580;
       ctx.fillStyle = "white";
@@ -225,152 +229,53 @@
       row(340, 48, ["Item", "Cost", "Selling price", "Margen"]);
       row(450, 50, ["Paper", "80.00", "100.00", "20%"]);
       $("q").value = "Margen";
-      say("Practice • Select Highlight to find Margen.");
-    }
-    const norm = (s) =>
-      s
-        .normalize("NFD")
-        .replace(/[\u0300-\u036f]/g, "")
-        .toLowerCase()
-        .replace(/\s+/g, " ")
-        .trim();
-    async function search() {
-      cancel();
-      const id = revision,
-        q = norm($("q").value).replace(/^(find|busca|buscar) /, "");
-      if (!q || !c.width) return say("Open a page and enter a label.");
-      $("go").disabled = true;
-      say("Reading locally…");
-      try {
-        if (!lines) {
-          worker ??= init();
-          let engine = await worker;
-          if (id !== revision) return;
-          let result = await engine.recognize(c, {}, { blocks: true });
-          if (id !== revision) return;
-          lines = (result.data.blocks || []).flatMap((b) =>
-            b.paragraphs.flatMap((p) => p.lines),
-          );
-        }
-        let n = 0;
-        for (let l of lines) {
-          let a = l.words;
-          for (let i = 0; i < a.length; i++) {
-            let text = "";
-            for (let j = i; j < a.length; j++) {
-              text = norm(text + " " + a[j].text).replace(/:$/, "");
-              if (text === q) {
-                let bs = a.slice(i, j + 1).map((w) => w.bbox),
-                  x = Math.min(...bs.map((b) => b.x0)),
-                  y = Math.min(...bs.map((b) => b.y0)),
-                  r = Math.max(...bs.map((b) => b.x1)),
-                  bot = Math.max(...bs.map((b) => b.y1));
-                let h = document.createElement("div");
-                h.className = "hit";
-                h.style.cssText = `left:${(100 * x) / c.width}%;top:${(100 * y) / c.height}%;width:${(100 * (r - x)) / c.width}%;height:${(100 * (bot - y)) / c.height}%`;
-                $("view").append(h);
-                n++;
-                break;
-              }
-              if (!q.startsWith(text)) break;
-            }
-          }
-        }
-        say(
-          n
-            ? `${n} ${n === 1 ? "match" : "matches"} on this page • Verify before using.`
-            : "No match detected. Check the spelling or try a closer snip.",
-        );
-        document.querySelector(".hit")?.scrollIntoView({ block: "nearest" });
-      } catch (e) {
-        if (id === revision)
-          say("Cannot read this page. Try a clearer snip or reopen in Edge.");
-      } finally {
-        if (id === revision) $("go").disabled = false;
+        source=document.createElement('canvas');
+        source.width=c.width; source.height=c.height; source.getContext('2d').drawImage(c,0,0);
+        page=1; controls(); say('demo');
       }
-    }
-    $("q").oninput = () => {
-      cancel();
-      say("Select Highlight or press Enter.");
-    };
-    $("go").onclick = search;
-    $("q").onkeydown = (e) => {
-      if (e.key === "Enter" && !$("go").disabled) search();
-    };
-    $("stop").onclick = () => {
-      cancel();
-      say("Stopped. Highlights cleared.");
-    };
-    $("practice").onclick = practice;
-    let doc = null,
-      page = 0,
-      api;
-    function nav() {
-      $("page").textContent = doc ? `${page} / ${doc.numPages}` : "";
-      $("prev").disabled = !doc || page <= 1;
-      $("next").disabled = !doc || page >= doc.numPages;
-    }
-    function clearPage() {
-      cancel();
-      lines = null;
-      c.width = c.height = 0;
-      $("q").value = "";
-      $("file").value = "";
-      if (worker) {
-        worker.then((x) => x.terminate()).catch(() => {});
-        worker = null;
-      }
-      doc?.destroy();
-      doc = null;
-      page = 0;
-      nav();
-      say("Cleared. Open a document or try Practice.");
-    }
-    async function render(number) {
-      if (!doc || number < 1 || number > doc.numPages) return;
-      cancel();
-      let id = revision;
-      say("Opening page…");
-      try {
-        let pg = await doc.getPage(number);
-        if (id !== revision) return;
-        let base = pg.getViewport({ scale: 1 }),
-          vp = pg.getViewport({
-            scale: Math.min(3, 2400 / Math.max(base.width, base.height)),
-          });
-        let buf = document.createElement("canvas");
-        buf.width = vp.width;
-        buf.height = vp.height;
-        await pg.render({ canvasContext: buf.getContext("2d"), viewport: vp })
-          .promise;
-        if (id !== revision) return;
-        lines = null;
-        c.width = buf.width;
-        c.height = buf.height;
-        ctx.drawImage(buf, 0, 0);
-        page = number;
-        nav();
-        say("Page ready. Type a label and select Highlight.");
-      } catch {
-        if (id === revision) {
-          clearPage();
-          say("Cannot display this page. Try a screenshot.");
+      // Render only one page at a time; off-screen searches retain boxes, not bitmaps.
+      async function raster(number,id) {
+        const buf=document.createElement('canvas'), context=buf.getContext('2d');
+        const fine=$('small').checked;
+        if(doc) {
+          const pg=await doc.getPage(number); check(id);
+          const base=pg.getViewport({scale:1});
+          const scale=Math.min(fine?6:3,(fine?3600:2400)/Math.max(base.width,base.height));
+          const viewport=pg.getViewport({scale,rotation:(pg.rotate+angle)%360});
+          buf.width=Math.ceil(viewport.width); buf.height=Math.ceil(viewport.height);
+          const task=rendering=pg.render({canvasContext:context,viewport});
+          try {await task.promise; check(id);}
+          finally {if(rendering===task) rendering=null; pg.cleanup();}
+        } else {
+          const scale=Math.min(fine?4:2,(fine?3600:2600)/Math.max(source.width,source.height));
+          const w=Math.max(1,Math.round(source.width*scale)), h=Math.max(1,Math.round(source.height*scale));
+          buf.width=angle%180?h:w; buf.height=angle%180?w:h;
+          context.fillStyle='white'; context.fillRect(0,0,buf.width,buf.height);
+          context.translate(buf.width/2,buf.height/2); context.rotate(angle*Math.PI/180);
+          context.drawImage(source,-w/2,-h/2,w,h);
         }
+        return buf;
       }
-    }
-    async function load(f) {
-      clearPage();
-      let id = revision;
-      if (!f || f.size > 25000000)
-        return say("Choose a PNG, JPEG or PDF under 25 MB.");
-      say("Opening locally…");
-      try {
-        if (f.type === "application/pdf" || /\.pdf$/i.test(f.name)) {
-          if (!api) {
-            api = await import(await script("pdf"));
-            api.GlobalWorkerOptions.workerSrc = await script("pw");
-            await import(api.GlobalWorkerOptions.workerSrc);
-          }
+      function display(buf,number) {
+        shownAngle=angle; shownFine=$('small').checked; cached=null; page=number; unmark();
+        $('text').hidden=true; $('text').value='';
+        c.width=buf.width; c.height=buf.height; ctx.drawImage(buf,0,0);
+        scroll.scrollTo(0,0); controls(); say(doc?'ready':'image');
+      }
+      async function render(number) {
+        cancel(); const id=start('loading');
+        try { const buf=await raster(number,id); check(id); display(buf,number); }
+        catch { if(id===revision){clearPage();say('fail');} }
+        finally { finish(id); }
+      }
+      async function load(f) {
+        if(!f) return;
+        clearPage();
+        if(f.size>25000000) return say('invalid');
+        const id=start('loading');
+        try {
+          if(f.type==='application/pdf'||/\.pdf$/i.test(f.name)) {
+            const api=await (apiPromise ??= pdfAPI()); check(id);
           let loaded = await api.getDocument({
             data: await f.arrayBuffer(),
             isEvalSupported: false,
@@ -383,48 +288,173 @@
             return;
           }
           doc = loaded;
-          await render(1);
-        } else {
-          if (!["image/png", "image/jpeg"].includes(f.type)) throw Error();
-          let im = await createImageBitmap(f);
-          if (id !== revision) {
-            im.close();
-            return;
+          } else {
+            if(!['image/png','image/jpeg'].includes(f.type)) throw Error();
+            const im=await createImageBitmap(f);
+            if(id!==revision){im.close();return;}
+            source=im;
           }
-          let scale = Math.min(2, 2600 / Math.max(im.width, im.height));
-          c.width = im.width * scale;
-          c.height = im.height * scale;
-          ctx.fillStyle = "white";
-          ctx.fillRect(0, 0, c.width, c.height);
-          ctx.drawImage(im, 0, 0, c.width, c.height);
-          im.close();
-          say("Image ready. Type a label and select Highlight.");
-        }
-      } catch {
-        if (id === revision) {
-          clearPage();
-          say("Cannot open this file. Try a PNG snip instead.");
+          $('name').textContent=f.name;
+          await render(1);
+        } catch { if(id===revision){clearPage();say('fail');} }
+        finally { finish(id); }
+      }
+      let completed=0, shownAngle=0, shownFine=false;
+      async function read(buf,id) {
+        if(buf===c && cached) return cached;
+        recognizing=true;
+        const current=worker ??= init(event=>{
+          if(worker===current && recognizing && event.status==='recognizing text')
+            $('progress').value=completed+event.progress;
+        });
+        const engine=await current; check(id);
+        // Encode before dispatch so Stop cannot terminate a worker mid-conversion.
+        const blob=await new Promise(resolve=>buf.toBlob(resolve)); check(id);
+        const png=await blob.arrayBuffer(); check(id);
+        const result=await engine.recognize(png,{}, {blocks:true,text:true}); check(id);
+        recognizing=false;
+        const lines=(result.data.blocks||[]).flatMap(b=>b.paragraphs.flatMap(p=>p.lines));
+        const parsed={lines,text:result.data.text.trim()};
+        if(buf===c) cached=parsed;
+        return parsed;
+      }
+      function collect(lines,q,buf,number) {
+        for(const {words} of lines) {
+          for(let i=0;i<words.length;i++) {
+            let text='';
+            for(let j=i;j<words.length;j++) {
+              text=norm(text+' '+words[j].text).replace(/:$/,'');
+              if(text===q) {
+                const boxes=words.slice(i,j+1).map(w=>w.bbox);
+                const x=Math.min(...boxes.map(b=>b.x0)), y=Math.min(...boxes.map(b=>b.y0));
+                const right=Math.max(...boxes.map(b=>b.x1)), bottom=Math.max(...boxes.map(b=>b.y1));
+                hits.push({number,left:100*x/buf.width,top:100*y/buf.height,
+                  width:100*(right-x)/buf.width,height:100*(bottom-y)/buf.height});
+                break;
+              }
+              if(!q.startsWith(text)) break;
+            }
+          }
         }
       }
-    }
-    $("clear").onclick = clearPage;
-    $("practice").onclick = () => {
+      async function show(target,id) {
+        const number=hits[target].number;
+        if(number!==page){const buf=await raster(number,id); check(id); display(buf,number);}
+        index=target; unmark();
+        hits.forEach((hit,i)=>{
+          if(hit.number!==page) return;
+          const h=document.createElement('div');
+          h.className=i===index?'hit current':'hit';
+          for(const key of ['left','top','width','height']) h.style[key]=hit[key]+'%';
+          $('view').append(h);
+        });
+        $('view').querySelector('.current').scrollIntoView({block:'nearest',inline:'nearest'});
+        say('found',` ${index+1} / ${hits.length}`);
+      }
+      async function search() {
+        const q=norm($('q').value).replace(/^(find|busca|buscar) /,'');
+        if(!q || busy || !c.width) return;
+        cancel(); const id=start('reading');
+        const all=doc && $('all').checked, total=all?doc.numPages:1;
+        $('progress').max=total;
+        try {
+          for(let i=0;i<total;i++) {
+            const number=all?i+1:page;
+            completed=i; $('progress').value=i; say('reading',` ${i+1} / ${total}`);
+            const buf=number===page?c:await raster(number,id); check(id);
+            const parsed=await read(buf,id); check(id);
+            collect(parsed.lines,q,buf,number);
+            if(buf!==c) buf.width=buf.height=0;
+          }
+          if(hits.length) await show(0,id); else say('none');
+        } catch { if(id===revision){cancel();say('error');} }
+        finally { finish(id); }
+      }
+      async function step(delta) {
+        const id=start('loading');
+        try {await show((index+delta+hits.length)%hits.length,id);}
+        catch {if(id===revision){cancel();say('error');}}
+        finally {finish(id);}
+      }
+      async function copyPage() {
+        const id=start('reading');
+        completed=0; $('progress').max=1;
+        try {
+          const {text}=await read(c,id); check(id);
+          if(!text) return say('blank');
+          try {
+            await navigator.clipboard.writeText(text); check(id); say('copied');
+          } catch {
+            check(id);
+            const area=$('text'); area.value=text; area.hidden=false;
+            area.focus(); area.select(); say('manual');
+          }
+        } catch { if(id===revision){cancel();say('error');} }
+        finally { finish(id); }
+      }
+      $('copy').onclick=copyPage;
+      $('small').onchange=()=>render(page);
+      $('rotate').onclick=()=>{angle=(angle+90)%360;render(page);};
+      $('minus').onclick=()=>setZoom(zoom-25);
+      $('plus').onclick=()=>setZoom(zoom+25);
+      $('fit').onclick=()=>{setZoom(100);scroll.scrollTo(0,0);};
+      let drag;
+      scroll.onpointerdown=e=>{
+        if(e.pointerType==='touch'||e.button!==0) return;
+        drag={x:e.clientX+scroll.scrollLeft,y:e.clientY+scroll.scrollTop};
+        scroll.setPointerCapture(e.pointerId);
+      };
+      scroll.onpointermove=e=>{
+        if(drag && scroll.hasPointerCapture(e.pointerId)) scroll.scrollTo(drag.x-e.clientX,drag.y-e.clientY);
+      };
+      scroll.onlostpointercapture=()=>{drag=null;};
+      root.ondragover=e=>{e.preventDefault();root.classList.add('over');};
+      root.ondragleave=e=>{if(!root.contains(e.relatedTarget)) root.classList.remove('over');};
+      root.ondrop=e=>{
+        e.preventDefault();root.classList.remove('over');load(e.dataTransfer.files[0]);
+      };
+      function setZoom(value) {
+        zoom=Math.max(25,Math.min(500,value));
+        $('view').style.width=zoom+'%'; $('fit').textContent=zoom+'%';
+        $('minus').disabled=zoom===25; $('plus').disabled=zoom===500;
+      }
+      $('q').oninput=$('all').onchange=()=>{cancel();say('edit');};
+      $('go').onclick=search;
+      $('q').onkeydown=e=>{if(e.key==='Enter' && !e.isComposing) search();};
+      $('back').onclick=()=>step(-1); $('forward').onclick=()=>step(1);
+      $('stop').onclick=()=>{if(!c.width) clearPage(); else cancel();say('stopped');};
+      $('practice').onclick=practice; $('clear').onclick=clearPage;
+      $('open').onclick=()=>$('file').click(); $('file').onchange=e=>load(e.target.files[0]);
+      $('prev').onclick=()=>render(page-1); $('next').onclick=()=>render(page+1);
       clearPage();
-      practice();
+      return {load,refresh,practice,clearPage};
+    }
+    const a=pane(el('first'),''), b=pane(second,'b-');
+    function translate() {
+      document.documentElement.lang=el('lang').value;
+      document.title='RayLens | '+t('title');
+      document.querySelectorAll('[data-t]').forEach(node=>node.textContent=t(node.dataset.t));
+      document.querySelectorAll('[data-label]').forEach(node=>{
+        node.title=t(node.dataset.label); node.setAttribute('aria-label',node.title);
+      });
+      a.refresh(); b.refresh();
+    }
+    el('lang').onchange=translate;
+    el('compare').onclick=()=>{
+      second.hidden=!second.hidden;
+      el('panes').classList.toggle('split',!second.hidden);
+      el('compare').setAttribute('aria-expanded',String(!second.hidden));
+      el('compare').dataset.t=second.hidden?'compare':'close';
+      if(second.hidden) b.clearPage();
+      translate();
     };
-    $("open").onclick = () => $("file").click();
-    $("file").onchange = (e) => load(e.target.files[0]);
-    $("prev").onclick = () => render(page - 1);
-    $("next").onclick = () => render(page + 1);
-    document.onpaste = (e) => {
-      let f = e.clipboardData?.files[0];
-      if (f?.type.startsWith("image/")) {
-        e.preventDefault();
-        load(f);
+    document.ondragover=document.ondrop=e=>e.preventDefault();
+    document.onpaste=e=>{
+      const f=e.clipboardData?.files[0];
+      if(f?.type.startsWith('image/')) {
+        e.preventDefault(); (second.contains(document.activeElement)?b:a).load(f);
       }
     };
-    nav();
-    const data = ASSETS;
-    practice();
+    translate(); a.practice();
   </script>
 </html>

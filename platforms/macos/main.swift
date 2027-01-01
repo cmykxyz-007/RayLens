@@ -5,7 +5,7 @@ import UniformTypeIdentifiers
 import Vision
 
 let mint = NSColor(srgbRed: 0.29, green: 0.91, blue: 0.77, alpha: 1)
-func sample() -> NSImage {
+func sample(marginX: Int = 730, marginY: Int = 202) -> NSImage {
   let size = NSSize(width: 1040, height: 480)
   let im = NSImage(size: size)
   im.lockFocus()
@@ -22,7 +22,7 @@ func sample() -> NSImage {
   line("Quote review   •   Revisión de oferta", 52, 295, 43)
   line("Selling price", 52, 202, 28)
   line("Cost", 400, 202, 28)
-  line("Margen", 730, 202, 28)
+  line("Margen", marginX, marginY, 28)
   line("USD$1,000.00", 52, 145, 34)
   line("USD$750.00", 400, 145, 34)
   line("25%", 730, 145, 34)
@@ -30,8 +30,7 @@ func sample() -> NSImage {
   im.unlockFocus()
   return im
 }
-func locate(_ cg: CGImage, _ query: String) throws -> [CGRect] {
-  let request = VNRecognizeTextRequest()
+func locate(_ cg: CGImage, _ query: String, _ request: VNRecognizeTextRequest = VNRecognizeTextRequest()) throws -> [CGRect] {
   request.recognitionLanguages = ["en-US", "es-ES"]
   request.recognitionLevel = .accurate
   try VNImageRequestHandler(cgImage: cg).perform([request])
@@ -79,16 +78,65 @@ class Canvas: NSView {
     }
   }
 }
-class Lens: NSObject, NSApplicationDelegate, SCContentSharingPickerObserver, NSTextFieldDelegate {
+// One observer per presentation: delayed picker callbacks cannot authorize a new session.
+final class Selection: NSObject, SCContentSharingPickerObserver {
+  var finish: ((SCContentFilter?) -> Void)?
+  func contentSharingPicker(_ picker: SCContentSharingPicker, didCancelFor stream: SCStream?) {
+    DispatchQueue.main.async { self.finish?(nil) }
+  }
+  func contentSharingPickerStartDidFailWithError(_ error: Error) {
+    DispatchQueue.main.async { self.finish?(nil) }
+  }
+  func contentSharingPicker(_ picker: SCContentSharingPicker, didUpdateWith filter: SCContentFilter,
+                            for stream: SCStream?) {
+    DispatchQueue.main.async { self.finish?(stream == nil ? filter : nil) }
+  }
+}
+
+typealias FrameFeed = (@escaping (CGImage?) -> Void) -> Void
+class Lens: NSObject, NSApplicationDelegate, NSWindowDelegate, NSTextFieldDelegate {
   let win = NSWindow(
     contentRect: NSRect(x: 0, y: 0, width: 960, height: 680),
     styleMask: [.titled, .closable, .miniaturizable], backing: .buffered, defer: false)
   let canvas = Canvas(frame: NSRect(x: 28, y: 154, width: 904, height: 424))
   let field = NSTextField(frame: NSRect(x: 28, y: 75, width: 520, height: 36))
   let note = NSTextField(labelWithString: "")
-  let apply = Chip()
+  let apply = Chip(), toggle = Chip(), practice = Chip(), openFile = Chip(), liveButton = Chip()
+  let review = Chip(), halt = Chip(), brand = NSTextField(labelWithString: "")
+  var fullFrames: [(NSView, NSRect)] = []
+  @objc func floatWindow() {
+    let compact = win.level != .floating
+    let anchor = NSPoint(x: win.frame.minX, y: win.frame.maxY)
+    win.level = compact ? .floating : .normal
+    toggle.title = compact ? "Expand" : "Float"
+    win.setContentSize(compact ? NSSize(width: 540, height: 438) : NSSize(width: 960, height: 680))
+    win.setFrameTopLeftPoint(anchor)
+    if let screen = win.screen { win.setFrame(win.constrainFrameRect(win.frame, to: screen), display: true) }
+    brand.isHidden = compact
+    if compact {
+      func place(_ view: NSView, _ x: Int, _ y: Int, _ width: Int, _ height: Int = 38) {
+        view.frame = NSRect(x: x, y: y, width: width, height: height)
+      }
+      place(toggle, 10, 394, 90)
+      place(practice, 100, 394, 90)
+      place(openFile, 190, 394, 160)
+      place(liveButton, 350, 394, 180)
+      place(source, 12, 366, 516, 24)
+      place(canvas, 12, 155, 516, 208)
+      place(field, 12, 113, 516, 36)
+      place(review, 10, 70, 170)
+      place(apply, 180, 70, 180)
+      place(halt, 360, 70, 170)
+      place(note, 12, 6, 516, 60)
+    } else {
+      for (view, rect) in fullFrames { view.frame = rect }
+    }
+    canvas.needsDisplay = true
+  }
   let source = NSTextField(labelWithString: "")
-  var doc: PDFDocument?, page = 1, gate = Gate(), epoch = 0, picking = false
+  var doc: PDFDocument?, page = 1, gate = Gate(), epoch = 0
+  var selection: Selection?
+  var feed: FrameFeed?
   var now: Double { ProcessInfo.processInfo.systemUptime }
   func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
   func applicationDidFinishLaunching(_ notification: Notification) {
@@ -110,7 +158,7 @@ class Lens: NSObject, NSApplicationDelegate, SCContentSharingPickerObserver, NST
       l.textColor = mint
       root.addSubview(l)
     }
-    label(NSTextField(labelWithString: ""), "RAYLENS     /     LOCAL", 28, 626, 300, 20)
+    label(brand, "RAYLENS     /     LOCAL", 28, 626, 300, 20)
     label(source, "Practice  •  Ejemplo", 28, 587, 880, 14)
     label(
       note, "Try ‘Muéstrame Margen’  •  Open a PDF for ‘next page’ or ‘página 3’.", 28, 23, 907, 15)
@@ -125,9 +173,12 @@ class Lens: NSObject, NSApplicationDelegate, SCContentSharingPickerObserver, NST
       b.frame = NSRect(x: x, y: y, width: width, height: 38)
       root.addSubview(b)
     }
-    button("Practice", #selector(reset), 467, 620, 115)
-    button("Open PDF / image", #selector(load), 585, 620, 176)
-    button("Pick window…", #selector(pick), 764, 620, 170)
+    note.maximumNumberOfLines = 3
+    note.lineBreakMode = .byWordWrapping
+    button("Float", #selector(floatWindow), 345, 620, 120, toggle)
+    button("Practice", #selector(reset), 467, 620, 115, practice)
+    button("Open PDF / image", #selector(load), 585, 620, 176, openFile)
+    button("Live window…", #selector(pick), 764, 620, 170, liveButton)
     root.addSubview(canvas)
     field.font = .systemFont(ofSize: 19)
     field.placeholderString = "Find …  /  Busca …"
@@ -136,10 +187,11 @@ class Lens: NSObject, NSApplicationDelegate, SCContentSharingPickerObserver, NST
     field.action = #selector(go)
     field.delegate = self
     root.addSubview(field)
-    button("Review ↵", #selector(go), 555, 74, 120)
+    button("Review ↵", #selector(go), 555, 74, 120, review)
     button("Apply once", #selector(commit), 677, 74, 135, apply)
     apply.isEnabled = false
-    button("Stop ⎋", #selector(stop), 815, 74, 118)
+    button("Stop ⎋", #selector(stop), 815, 74, 118, halt)
+    fullFrames = root.subviews.map { ($0, $0.frame) }
     let menu = NSMenu()
     NSApp.mainMenu = menu
     for title in ["RayLens", "Edit"] {
@@ -164,9 +216,45 @@ class Lens: NSObject, NSApplicationDelegate, SCContentSharingPickerObserver, NST
       }
       return e
     }
-    SCContentSharingPicker.shared.add(self)
+    win.delegate = self
   }
-  func clear() {
+  var request: VNRecognizeTextRequest?
+  var staged: (document: PDFDocument, command: String, query: String?)?
+  let reader = DispatchQueue(label: "org.raylens.vision", qos: .userInitiated)
+  func scan(_ cg: CGImage, _ query: String, completion: @escaping ([CGRect]?) -> Void) {
+    let id = epoch
+    let job = VNRecognizeTextRequest()
+    request = job
+    reader.async {
+      let result = try? locate(cg, query, job)
+      DispatchQueue.main.async {
+        guard self.epoch == id, self.request === job else { return }
+        self.request = nil
+        completion(result)
+      }
+    }
+  }
+  func windowWillClose(_ notification: Notification) { stop() }
+  func windowWillMiniaturize(_ notification: Notification) { stop() }
+  func applicationWillHide(_ notification: Notification) { stop() }
+  func applicationWillTerminate(_ notification: Notification) { stop() }
+  func clear(keepingPicker: Bool = false) {
+    if !keepingPicker, let observer = selection {
+      observer.finish = nil
+      selection = nil
+      SCContentSharingPicker.shared.remove(observer)
+      SCContentSharingPicker.shared.isActive = false
+    }
+    if feed != nil {
+      feed = nil
+      review.isEnabled = true
+      canvas.isHidden = false
+      canvas.image = sample()
+      source.stringValue = "Practice  •  Ejemplo"
+    }
+    request?.cancel()
+    request = nil
+    staged = nil
     epoch += 1
     gate = Gate()
     apply.isEnabled = false
@@ -179,9 +267,7 @@ class Lens: NSObject, NSApplicationDelegate, SCContentSharingPickerObserver, NST
   }
   @objc func stop() {
     clear()
-    picking = false
-    SCContentSharingPicker.shared.isActive = false
-    note.stringValue = "Stopped  •  Detenido. Practice clears the snapshot."
+    note.stringValue = "Stopped  •  Detenido."
   }
   @objc func reset() {
     stop()
@@ -208,7 +294,7 @@ class Lens: NSObject, NSApplicationDelegate, SCContentSharingPickerObserver, NST
       if let d = PDFDocument(url: url), !d.isLocked, d.pageCount > 0 {
         doc = d
         if show(1) {
-          note.stringValue = "PDF ready  •  Search this page or preview a page change."
+          note.stringValue = "PDF ready  •  Try “next page: Find Margen”. Repeat Review + Apply for each page."
           return
         }
       }
@@ -224,41 +310,32 @@ class Lens: NSObject, NSApplicationDelegate, SCContentSharingPickerObserver, NST
     note.stringValue = "Cannot read file  /  Archivo no disponible"
   }
   @objc func go() {
+    if feed != nil {
+      if parse(field.stringValue) == .stop { stop() }
+      return
+    }
     clear()
-    guard !picking, let intent = parse(field.stringValue) else {
+    guard let intent = parse(field.stringValue) else {
       note.stringValue = "Use Find, Busca, Next page or Página 2. No action taken."
       return
     }
     switch intent {
     case .stop: stop()
     case .find(let q):
-      guard let cg = canvas.image.cgImage(forProposedRect: nil, context: nil, hints: nil) else {
-        note.stringValue = "Image unavailable"
-        return
-      }
-      let id = epoch
-      note.stringValue = "Reading locally…  /  Lectura local…"
-      DispatchQueue.global(qos: .userInitiated).async {
-        let result = try? locate(cg, q)
-        DispatchQueue.main.async {
-          guard self.epoch == id else { return }
-          self.canvas.hits = result ?? []
-          self.canvas.needsDisplay = true
-          self.note.stringValue =
-            result.map {
-              "Guide  •  Matching lines: \($0.count)  /  Coincidencias: \($0.count)  •  No clicks"
-            } ?? "OCR failed"
-        }
-      }
+      find(q)
     default:
       gate.stage(intent, current: page, total: doc?.pageCount ?? 0, now: now)
       guard let t = gate.target else {
         note.stringValue = "Open a PDF and choose a different valid page."
         return
       }
+      guard let document = doc else { return }
+      var query: String?
+      if case .review(_, let q) = intent { query = q }
+      staged = (document, field.stringValue, query)
       apply.isEnabled = true
       note.stringValue =
-        "Preview only   /   PDF   \(page) → \(t)   •   Apply once within 30 seconds."
+        "Preview only   /   PDF   \(page) → \(t) • Apply once (30 s)" + (query.map { " • Find “\($0)”" } ?? "")
       let id = epoch
       DispatchQueue.main.asyncAfter(deadline: .now() + 30) {
         if self.epoch == id {
@@ -268,60 +345,116 @@ class Lens: NSObject, NSApplicationDelegate, SCContentSharingPickerObserver, NST
       }
     }
   }
+  func find(_ q: String, prefix: String = "") {
+    guard let cg = canvas.image.cgImage(forProposedRect: nil, context: nil, hints: nil) else {
+      note.stringValue = prefix + "Image unavailable"
+      return
+    }
+    note.stringValue = prefix + "Reading locally…"
+    scan(cg, q) { result in
+      self.canvas.hits = result ?? []
+      self.canvas.needsDisplay = true
+      self.note.stringValue = prefix + (result.map {
+        "Matching lines: \($0.count)  /  Coincidencias: \($0.count)  •  No clicks"
+      } ?? "OCR failed")
+    }
+  }
   @objc func commit() {
+    let plan = staged
     let target = gate.take(current: page, now: now)
     clear()
-    guard let t = target, show(t) else {
+    guard let plan = plan, plan.document === doc, plan.command == field.stringValue, let t = target, show(t) else {
       note.stringValue = "Blocked  /  No valid preview"
       return
     }
     note.stringValue = "Verified  •  Page \(page)  /  Página \(page)"
+    if let query = plan.query { find(query, prefix: note.stringValue + " • ") }
   }
   @objc func pick() {
     stop()
-    picking = true
+    guard case .find(let query) = parse(field.stringValue) else {
+      note.stringValue = "Enter Find + label, then choose Live window…"
+      return
+    }
     let picker = SCContentSharingPicker.shared
-    var c = SCContentSharingPickerConfiguration()
-    c.allowedPickerModes = [.singleWindow]
-    picker.defaultConfiguration = c
+    var config = SCContentSharingPickerConfiguration()
+    config.allowedPickerModes = [.singleWindow]
+    config.allowsChangingSelectedContent = false
+    if let bundle = Bundle.main.bundleIdentifier { config.excludedBundleIDs = [bundle] }
+    let observer = Selection()
+    selection = observer
+    observer.finish = { [weak self, weak observer] filter in
+      guard let self = self, let observer = observer, self.selection === observer else { return }
+      guard let filter = filter, filter.style == .window else {
+        self.stop()
+        self.note.stringValue = "Window selection cancelled or unavailable."
+        return
+      }
+      // A subsequent picker change ends this session rather than switching windows.
+      observer.finish = { [weak self] _ in self?.stop() }
+      self.beginGuide(query) { deliver in
+        let size = filter.contentRect.size
+        guard size.width > 0, size.height > 0 else { deliver(nil); return }
+        let scale = min(CGFloat(filter.pointPixelScale), 2560 / max(size.width, size.height))
+        let c = SCStreamConfiguration()
+        c.showsCursor = false
+        c.width = max(1, Int(size.width * scale))
+        c.height = max(1, Int(size.height * scale))
+        SCScreenshotManager.captureImage(contentFilter: filter, configuration: c) { image, error in
+          DispatchQueue.main.async { deliver(error == nil ? image : nil) }
+        }
+      }
+    }
+    picker.add(observer)
+    picker.defaultConfiguration = config
     picker.isActive = true
-    note.stringValue = "Choose one non-sensitive window for a still image."
+    note.stringValue = "Choose one non-sensitive window. Local updates until Stop."
     picker.present()
   }
-  func contentSharingPicker(_ picker: SCContentSharingPicker, didCancelFor stream: SCStream?) {
-    DispatchQueue.main.async { if self.picking { self.stop() } }
+
+  func beginGuide(_ query: String, from frames: @escaping FrameFeed) {
+    clear(keepingPicker: true)
+    doc = nil
+    feed = frames
+    review.isEnabled = false
+    canvas.isHidden = true
+    canvas.image = sample()
+    source.stringValue = "LIVE • One window • Local Vision • Stop to clear"
+    note.stringValue = "Waiting for first frame…"
+    if win.level != .floating { floatWindow() }
+    refresh(query, epoch, 1)
   }
-  func contentSharingPickerStartDidFailWithError(_ error: Error) {
-    DispatchQueue.main.async {
+
+  // Pull only after the previous recognition completes; never queue a backlog of images.
+  func refresh(_ query: String, _ id: Int, _ number: Int) {
+    guard epoch == id, let frames = feed else { return }
+    let timeout = DispatchWorkItem { [weak self] in
+      guard let self = self, self.epoch == id else { return }
       self.stop()
-      self.note.stringValue = "Picker unavailable"
+      self.note.stringValue = "Window guide timed out. Pick again."
     }
-  }
-  func contentSharingPicker(
-    _ picker: SCContentSharingPicker, didUpdateWith filter: SCContentFilter, for stream: SCStream?
-  ) {
-    DispatchQueue.main.async {
-      guard self.picking else { return }
-      let id = self.epoch
-      let c = SCStreamConfiguration()
-      c.showsCursor = false
-      let size = filter.contentRect.size
-      let scale = min(CGFloat(filter.pointPixelScale), 3200 / max(1, size.width, size.height))
-      c.width = max(1, Int(size.width * scale))
-      c.height = max(1, Int(size.height * scale))
-      SCScreenshotManager.captureImage(contentFilter: filter, configuration: c) { image, _ in
-        DispatchQueue.main.async {
-          guard self.picking else { return }
+    DispatchQueue.main.asyncAfter(deadline: .now() + 60, execute: timeout)
+    frames { [weak self] image in
+      guard let self = self, self.epoch == id else { return }
+      guard let image = image else {
+        self.stop()
+        self.note.stringValue = "Window unavailable. Pick again."
+        return
+      }
+      self.scan(image, query) { [self] result in
+        timeout.cancel()
+        guard let hits = result else {
           self.stop()
-          guard self.epoch == id + 1, let cg = image else {
-            self.note.stringValue = "Snapshot unavailable"
-            return
-          }
-          self.doc = nil
-          self.canvas.image = NSImage(cgImage: cg, size: .zero)
-          self.canvas.needsDisplay = true
-          self.source.stringValue = "Window snapshot   /   Not live"
-          self.note.stringValue = "Find a label  /  Busca una etiqueta"
+          self.note.stringValue = "Vision unavailable. Guide stopped."
+          return
+        }
+        self.canvas.image = NSImage(cgImage: image, size: .zero)
+        self.canvas.isHidden = false
+        self.canvas.hits = hits
+        self.canvas.needsDisplay = true
+        self.note.stringValue = "Update \(number) • Matches: \(hits.count) • Preview only • Editing stops live mode"
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in
+          self?.refresh(query, id, number + 1)
         }
       }
     }
@@ -377,6 +510,65 @@ if CommandLine.arguments.contains("--verify") {
   lens.commit()
   precondition(lens.page == 2)
   print("PASS PDF preview, button, readback and stop")
+  func waitFor(_ condition: () -> Bool) {
+    let until = Date().addingTimeInterval(60)
+    while !condition() && Date() < until {
+      _ = RunLoop.current.run(mode: .default, before: Date().addingTimeInterval(0.05))
+    }
+    precondition(condition(), lens.note.stringValue)
+  }
+  lens.field.stringValue = "previous page: Find Cost"
+  lens.go()
+  lens.field.stringValue = "previous page: Find Margen"
+  lens.commit()
+  precondition(lens.page == 2 && !lens.apply.isEnabled)
+  lens.go()
+  precondition(lens.page == 2 && lens.apply.isEnabled && lens.note.stringValue.contains("Margen"))
+  lens.apply.performClick(nil)
+  waitFor { lens.page == 1 && !lens.canvas.hits.isEmpty }
+  precondition(lens.note.stringValue.contains("Verified") && !lens.apply.isEnabled)
+  lens.go()
+  precondition(!lens.apply.isEnabled && lens.page == 1)
+  print("PASS confirmed PDF step + Vision readback + boundary")
+  let toggle = root.subviews.compactMap { $0 as? Chip }.first { $0.title == "Float" }
+  precondition(toggle != nil)
+  toggle?.performClick(nil)
+  precondition(lens.win.level == .floating && root.bounds.width <= 560)
+  precondition(root.subviews.allSatisfy { $0.isHidden || root.bounds.contains($0.frame) })
+  toggle?.performClick(nil)
+  precondition(lens.win.level == .normal && root.bounds.width == 960)
+  print("PASS compact floating companion and restore")
+  lens.reset()
+  let moved = sample(marginX: 120, marginY: 248).cgImage(forProposedRect: nil, context: nil, hints: nil)!
+  var reads = 0
+  var late: ((CGImage?) -> Void)?
+  lens.beginGuide("Margen") { deliver in
+    reads += 1
+    if reads == 1 { deliver(cg) }
+    else if reads == 2 { deliver(moved) }
+    else { late = deliver }
+  }
+  waitFor { (lens.canvas.hits.first?.midX ?? 0) > 0.65 }
+  waitFor { (lens.canvas.hits.first?.midX ?? 1) < 0.4 }
+  waitFor { late != nil }
+  let compact = root.bitmapImageRepForCachingDisplay(in: root.bounds)!
+  root.cacheDisplay(in: root.bounds, to: compact)
+  precondition(compact.pixelsWide >= 540 && !lens.canvas.isHidden && lens.win.level == .floating)
+  lens.review.performClick(nil)
+  precondition(lens.feed != nil && !lens.canvas.hits.isEmpty)
+  lens.halt.performClick(nil)
+  late?(cg)
+  RunLoop.current.run(until: Date().addingTimeInterval(1.3))
+  precondition(reads == 3 && lens.canvas.hits.isEmpty && lens.request == nil && lens.feed == nil)
+  precondition(lens.source.stringValue.contains("Practice"))
+  lens.beginGuide("Margen") { $0(cg) }
+  waitFor { lens.request != nil }
+  lens.controlTextDidChange(Notification(name: NSText.didChangeNotification))
+  precondition(lens.request == nil && lens.feed == nil && lens.canvas.hits.isEmpty)
+  lens.beginGuide("Margen") { $0(nil) }
+  waitFor { lens.feed == nil }
+  precondition(lens.canvas.hits.isEmpty)
+  print("PASS moving synthetic guide, Stop, stale delivery, edit cancellation and lost source")
 } else {
   app.setActivationPolicy(.regular)
   app.delegate = lens

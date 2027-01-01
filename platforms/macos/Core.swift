@@ -9,7 +9,7 @@ struct Gate {
     start = now
     var n: Int
     switch i {
-    case .step(let d): n = current + d
+    case .step(let d), .review(let d, _): n = current + d
     case .page(let p): n = p
     default: return
     }
@@ -23,6 +23,7 @@ struct Gate {
 enum Intent: Equatable {
   case find(String)
   case step(Int)
+  case review(Int, String)
   case page(Int)
   case stop
 }
@@ -32,6 +33,15 @@ func norm(_ s: String) -> String {
 }
 func parse(_ input: String) -> Intent? {
   guard input.count <= 180, !input.contains(where: { $0.isNewline }) else { return nil }
+  let raw = input.trimmingCharacters(in: .whitespaces)
+  if let colon = raw.firstIndex(of: ":"),
+    case .step(let direction) = simple(String(raw[..<colon])),
+    case .find(let label) = simple(String(raw[raw.index(after: colon)...])) {
+    return .review(direction, label)
+  }
+  return simple(raw)
+}
+private func simple(_ input: String) -> Intent? {
   let raw = input.trimmingCharacters(in: .whitespaces)
   let t = norm(raw)
   switch t {
