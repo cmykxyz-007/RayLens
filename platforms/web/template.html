@@ -1,0 +1,430 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval' blob:; style-src 'unsafe-inline'; img-src data: blob:; worker-src blob:; connect-src blob:; font-src blob: data:; base-uri 'none'; form-action 'none'"
+  /><title>RayLens | Local document guide</title
+  ><style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #edf3f5;
+      color: #16314a;
+      font:
+        18px "Segoe UI",
+        Arial,
+        sans-serif;
+    }
+    main {
+      max-width: 1100px;
+      margin: auto;
+      padding: 20px;
+    }
+    header,
+    nav,
+    section {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    header {
+      justify-content: space-between;
+      margin-bottom: 22px;
+    }
+    b {
+      font-size: 27px;
+      letter-spacing: -1px;
+    }
+    small {
+      font-weight: 600;
+      color: #146954;
+    }
+    button,
+    input {
+      font: inherit;
+      border: 1px solid #94a9b7;
+      background: white;
+      border-radius: 9px;
+      color: inherit;
+      padding: 11px 16px;
+      min-height: 48px;
+    }
+    button {
+      cursor: pointer;
+      font-weight: 600;
+    }
+    button:hover {
+      background: #def1ee;
+    }
+    button:disabled {
+      opacity: 0.5;
+      cursor: default;
+    }
+    #go,
+    #open {
+      background: #075e59;
+      color: white;
+      border-color: #075e59;
+    }
+    input {
+      width: 200px;
+      flex: 1;
+    }
+    section {
+      margin-top: 15px;
+    }
+    #status {
+      margin: 14px 0;
+      font-weight: 600;
+      min-height: 24px;
+    }
+    #view {
+      position: relative;
+      margin: auto;
+      box-shadow: 0 6px 20px #132d481a;
+    }
+    canvas {
+      width: 100%;
+      display: block;
+    }
+    .hit {
+      position: absolute;
+      background: #ffde3860;
+      outline: 3px solid #b45700;
+      box-shadow: 0 0 0 5px #fff9;
+      border-radius: 3px;
+    }
+    footer {
+      line-height: 1.6;
+      font-size: 16px;
+      margin-top: 18px;
+    }
+    #page {
+      margin-left: auto;
+    }
+    button:focus-visible,
+    input:focus {
+      outline: 3px solid #2871b5;
+    }
+  </style>
+  <main>
+    <header>
+      <b>◎ RayLens</b
+      ><small>● &nbsp; Local only &nbsp; / &nbsp; No upload</small>
+    </header>
+    <nav>
+      <input
+        id="file"
+        hidden
+        type="file"
+        accept=".png,.jpg,.jpeg,.pdf"
+      /><button id="open">Open image or PDF</button
+      ><button id="practice">Practice</button><button id="clear">Clear</button
+      ><span id="page"></span
+      ><button id="prev" aria-label="Previous page">←</button
+      ><button id="next" aria-label="Next page">→</button>
+    </nav>
+    <section>
+      <label for="q">Find on page</label
+      ><input
+        id="q"
+        value="Margen"
+        maxlength="90"
+        spellcheck="false"
+        autocomplete="off"
+      /><button id="go">Highlight</button><button id="stop">Stop</button>
+    </section>
+    <div role="status" id="status">Loading practice…</div>
+    <div id="view"><canvas id="c"></canvas></div>
+    <footer>
+      Use the words printed on the page. Try “Margen” or “Selling price”. To
+      paste a snip, press Windows + Shift + S, select a safe area, then return
+      here and press Ctrl + V. Never capture passwords or payment details. Check
+      highlights against the original.
+    </footer>
+  </main>
+  <script>
+    const $ = (id) => document.getElementById(id),
+      c = $("c"),
+      ctx = c.getContext("2d"),
+      say = (s) => ($("status").textContent = s);
+    async function bytes(k) {
+      let b = Uint8Array.from(atob(data[k]), (v) => v.charCodeAt(0));
+      return new Uint8Array(
+        await new Response(
+          new Blob([b]).stream().pipeThrough(new DecompressionStream("gzip")),
+        ).arrayBuffer(),
+      );
+    }
+    async function script(k) {
+      return URL.createObjectURL(
+        new Blob([await bytes(k)], { type: "text/javascript" }),
+      );
+    }
+    async function init() {
+      await new Promise(async (resolve, reject) => {
+        let s = document.createElement("script");
+        s.src = await script("lib");
+        s.onload = resolve;
+        s.onerror = reject;
+        document.head.append(s);
+      });
+      return Tesseract.createWorker(
+        await Promise.all(
+          ["eng", "spa"].map(async (code) => ({
+            code,
+            data: await bytes(code),
+          })),
+        ),
+        1,
+        {
+          workerPath: URL.createObjectURL(
+            new Blob(
+              [
+                await bytes("core"),
+                "\n;self.TesseractCore=TesseractCore;\n",
+                await bytes("wk"),
+              ],
+              { type: "text/javascript" },
+            ),
+          ),
+          workerBlobURL: false,
+          cacheMethod: "none",
+          errorHandler: () => say("Reading failed. Try a clear PNG."),
+        },
+      );
+    }
+    let worker,
+      revision = 0,
+      lines;
+    function cancel() {
+      revision++;
+      document.querySelectorAll(".hit").forEach((h) => h.remove());
+      $("go").disabled = false;
+    }
+    function practice() {
+      cancel();
+      lines = null;
+      c.width = 1600;
+      c.height = 580;
+      ctx.fillStyle = "white";
+      ctx.fillRect(0, 0, c.width, c.height);
+      function row(y, sz, items) {
+        ctx.fillStyle = "#16314a";
+        ctx.font = sz + "px Arial";
+        items.forEach((v, i) => ctx.fillText(v, 80 + i * 390, y));
+      }
+      row(110, 58, ["Practice quote"]);
+      row(205, 32, ["Example only"]);
+      row(340, 48, ["Item", "Cost", "Selling price", "Margen"]);
+      row(450, 50, ["Paper", "80.00", "100.00", "20%"]);
+      $("q").value = "Margen";
+      say("Practice • Select Highlight to find Margen.");
+    }
+    const norm = (s) =>
+      s
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .toLowerCase()
+        .replace(/\s+/g, " ")
+        .trim();
+    async function search() {
+      cancel();
+      const id = revision,
+        q = norm($("q").value).replace(/^(find|busca|buscar) /, "");
+      if (!q || !c.width) return say("Open a page and enter a label.");
+      $("go").disabled = true;
+      say("Reading locally…");
+      try {
+        if (!lines) {
+          worker ??= init();
+          let engine = await worker;
+          if (id !== revision) return;
+          let result = await engine.recognize(c, {}, { blocks: true });
+          if (id !== revision) return;
+          lines = (result.data.blocks || []).flatMap((b) =>
+            b.paragraphs.flatMap((p) => p.lines),
+          );
+        }
+        let n = 0;
+        for (let l of lines) {
+          let a = l.words;
+          for (let i = 0; i < a.length; i++) {
+            let text = "";
+            for (let j = i; j < a.length; j++) {
+              text = norm(text + " " + a[j].text).replace(/:$/, "");
+              if (text === q) {
+                let bs = a.slice(i, j + 1).map((w) => w.bbox),
+                  x = Math.min(...bs.map((b) => b.x0)),
+                  y = Math.min(...bs.map((b) => b.y0)),
+                  r = Math.max(...bs.map((b) => b.x1)),
+                  bot = Math.max(...bs.map((b) => b.y1));
+                let h = document.createElement("div");
+                h.className = "hit";
+                h.style.cssText = `left:${(100 * x) / c.width}%;top:${(100 * y) / c.height}%;width:${(100 * (r - x)) / c.width}%;height:${(100 * (bot - y)) / c.height}%`;
+                $("view").append(h);
+                n++;
+                break;
+              }
+              if (!q.startsWith(text)) break;
+            }
+          }
+        }
+        say(
+          n
+            ? `${n} ${n === 1 ? "match" : "matches"} on this page • Verify before using.`
+            : "No match detected. Check the spelling or try a closer snip.",
+        );
+        document.querySelector(".hit")?.scrollIntoView({ block: "nearest" });
+      } catch (e) {
+        if (id === revision)
+          say("Cannot read this page. Try a clearer snip or reopen in Edge.");
+      } finally {
+        if (id === revision) $("go").disabled = false;
+      }
+    }
+    $("q").oninput = () => {
+      cancel();
+      say("Select Highlight or press Enter.");
+    };
+    $("go").onclick = search;
+    $("q").onkeydown = (e) => {
+      if (e.key === "Enter" && !$("go").disabled) search();
+    };
+    $("stop").onclick = () => {
+      cancel();
+      say("Stopped. Highlights cleared.");
+    };
+    $("practice").onclick = practice;
+    let doc = null,
+      page = 0,
+      api;
+    function nav() {
+      $("page").textContent = doc ? `${page} / ${doc.numPages}` : "";
+      $("prev").disabled = !doc || page <= 1;
+      $("next").disabled = !doc || page >= doc.numPages;
+    }
+    function clearPage() {
+      cancel();
+      lines = null;
+      c.width = c.height = 0;
+      $("q").value = "";
+      $("file").value = "";
+      if (worker) {
+        worker.then((x) => x.terminate()).catch(() => {});
+        worker = null;
+      }
+      doc?.destroy();
+      doc = null;
+      page = 0;
+      nav();
+      say("Cleared. Open a document or try Practice.");
+    }
+    async function render(number) {
+      if (!doc || number < 1 || number > doc.numPages) return;
+      cancel();
+      let id = revision;
+      say("Opening page…");
+      try {
+        let pg = await doc.getPage(number);
+        if (id !== revision) return;
+        let base = pg.getViewport({ scale: 1 }),
+          vp = pg.getViewport({
+            scale: Math.min(3, 2400 / Math.max(base.width, base.height)),
+          });
+        let buf = document.createElement("canvas");
+        buf.width = vp.width;
+        buf.height = vp.height;
+        await pg.render({ canvasContext: buf.getContext("2d"), viewport: vp })
+          .promise;
+        if (id !== revision) return;
+        lines = null;
+        c.width = buf.width;
+        c.height = buf.height;
+        ctx.drawImage(buf, 0, 0);
+        page = number;
+        nav();
+        say("Page ready. Type a label and select Highlight.");
+      } catch {
+        if (id === revision) {
+          clearPage();
+          say("Cannot display this page. Try a screenshot.");
+        }
+      }
+    }
+    async function load(f) {
+      clearPage();
+      let id = revision;
+      if (!f || f.size > 25000000)
+        return say("Choose a PNG, JPEG or PDF under 25 MB.");
+      say("Opening locally…");
+      try {
+        if (f.type === "application/pdf" || /\.pdf$/i.test(f.name)) {
+          if (!api) {
+            api = await import(await script("pdf"));
+            api.GlobalWorkerOptions.workerSrc = await script("pw");
+            await import(api.GlobalWorkerOptions.workerSrc);
+          }
+          let loaded = await api.getDocument({
+            data: await f.arrayBuffer(),
+            isEvalSupported: false,
+            useSystemFonts: true,
+            maxImageSize: 16000000,
+            enableXfa: false,
+          }).promise;
+          if (id !== revision) {
+            loaded.destroy();
+            return;
+          }
+          doc = loaded;
+          await render(1);
+        } else {
+          if (!["image/png", "image/jpeg"].includes(f.type)) throw Error();
+          let im = await createImageBitmap(f);
+          if (id !== revision) {
+            im.close();
+            return;
+          }
+          let scale = Math.min(2, 2600 / Math.max(im.width, im.height));
+          c.width = im.width * scale;
+          c.height = im.height * scale;
+          ctx.fillStyle = "white";
+          ctx.fillRect(0, 0, c.width, c.height);
+          ctx.drawImage(im, 0, 0, c.width, c.height);
+          im.close();
+          say("Image ready. Type a label and select Highlight.");
+        }
+      } catch {
+        if (id === revision) {
+          clearPage();
+          say("Cannot open this file. Try a PNG snip instead.");
+        }
+      }
+    }
+    $("clear").onclick = clearPage;
+    $("practice").onclick = () => {
+      clearPage();
+      practice();
+    };
+    $("open").onclick = () => $("file").click();
+    $("file").onchange = (e) => load(e.target.files[0]);
+    $("prev").onclick = () => render(page - 1);
+    $("next").onclick = () => render(page + 1);
+    document.onpaste = (e) => {
+      let f = e.clipboardData?.files[0];
+      if (f?.type.startsWith("image/")) {
+        e.preventDefault();
+        load(f);
+      }
+    };
+    nav();
+    const data = ASSETS;
+    practice();
+  </script>
+</html>

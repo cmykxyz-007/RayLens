@@ -1,0 +1,16 @@
+{
+  "name": "raylens-web",
+  "license": "Apache-2.0",
+  "dependencies": {
+    "@tesseract.js-data/eng": "1.0.0",
+    "@tesseract.js-data/spa": "1.0.0",
+    "pdfjs-dist": "4.10.38",
+    "playwright-core": "1.66.1",
+    "tesseract.js": "6.0.1"
+  },
+  "private": true,
+  "scripts": {
+    "build": "node build.cjs",
+    "test": "node test.cjs"
+  }
+}
